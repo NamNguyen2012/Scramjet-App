@@ -152,6 +152,11 @@ TS_EXIT_NODE=<pi-tailscale-ip-or-machine-name>
    container shows a `direct` connection to the Pi (not `relay`). A relayed hop
    is the single biggest avoidable latency add. If the host is behind hard NAT,
    document accepting one relay hop as a fallback.
+   **Codespaces caveat:** GitHub Codespaces runs behind hard Azure NAT, so the
+   container→Pi path will most likely be **relayed via DERP**, not direct. This
+   is expected and unavoidable in that environment; egress correctness (home IP)
+   is unaffected, but browsing latency will be higher than a LAN-hosted stack.
+   On a home/LAN docker host, a direct path should be achievable.
 2. **DNS.** `TS_ACCEPT_DNS=true` uses tailnet DNS. For correct CDN/geo behaviour,
    resolution should reflect the home exit; document setting the exit node's DNS
    in the admin console. Fallback `1.1.1.1` (already used by wisp in
@@ -199,6 +204,30 @@ The Pi has nothing installed yet. Steps:
 5. Switch to `jp` or `none` → egress IP changes accordingly, proving the seam
    still round-robins cleanly and the profile change didn't break existing paths.
 
+## Deployment target: GitHub Codespaces
+
+The stack runs inside a GitHub Codespace (not a home/LAN host). Implications:
+
+- **Userspace mode is required, not just preferred.** Codespaces containers
+  typically lack `/dev/net/tun` and the privileges kernel mode needs. The
+  userspace SOCKS5 design works here unchanged; kernel mode would not.
+- **Docker-in-Docker.** `./start.sh` runs `docker compose` *inside* the
+  Codespace, so the devcontainer must provide a Docker daemon (the
+  `docker-in-docker` devcontainer feature).
+- **Port forwarding & secure context.** Codespaces forwards port 8080 over
+  **HTTPS** (`https://<codespace>-8080.app.github.dev`), which satisfies
+  Scramjet's secure-context / COOP-COEP requirement for service workers — no
+  localhost-only caveat. The devcontainer should declare `forwardPorts: [8080]`.
+- **DERP-relayed exit path.** See Latency tuning #1 — expect a relayed (not
+  direct) path to the Pi from Azure-NAT'd Codespaces.
+- **Secrets.** `TS_AUTHKEY` / `TS_EXIT_NODE` should be provided as **Codespaces
+  secrets** rather than a committed `.env`; `start.sh` still writes
+  `WIREPROXY_SOCKS` into `.env` at runtime as today.
+
+A minimal `.devcontainer/devcontainer.json` (docker-in-docker feature +
+`forwardPorts`) is added to support this. This is additive and does not change
+the egress design.
+
 ## Out of scope
 
 - Reaching individual home LAN devices (subnet-router use case).
@@ -214,6 +243,7 @@ The Pi has nothing installed yet. Steps:
 | `start.sh` | Add `home` menu entry + conditional `--profile home` |
 | `.env.example` | Document `TS_AUTHKEY`, `TS_EXIT_NODE` |
 | `README.md` / `CLAUDE.md` | Document the home egress option + Pi runbook pointer |
+| `.devcontainer/devcontainer.json` | New: docker-in-docker feature + `forwardPorts: [8080]` for Codespaces |
 
 No application/source code (`src/`) changes.
 
