@@ -21,22 +21,30 @@ if [ -z "$choice" ]; then
 	echo "  3) nl     NL (peer3)"
 	echo "  4) rotate Round-robin JP+US+NL"
 	echo "  5) none   No VPN (host IP)"
-	printf "Choice [1-5 or jp|us|nl|rotate|none]: "
+	echo "  6) home   Home network (Tailscale exit node via Pi)"
+	printf "Choice [1-6 or jp|us|nl|rotate|none|home]: "
 	read -r choice
 fi
 
+profile=""
 case "$choice" in
 	1|jp)     socks="wireproxy1:25344" ;;
 	2|us)     socks="wireproxy2:25344" ;;
 	3|nl)     socks="wireproxy3:25344" ;;
 	4|rotate) socks="wireproxy1:25344,wireproxy2:25344,wireproxy3:25344" ;;
 	5|none)   socks="" ;;
-	*) echo "Invalid choice: $choice"; echo "Usage: $0 [jp|us|nl|rotate|none]"; exit 1 ;;
+	6|home)   socks="tailscale-home:1055"; profile="home" ;;
+	*) echo "Invalid choice: $choice"; echo "Usage: $0 [jp|us|nl|rotate|none|home]"; exit 1 ;;
 esac
 
 echo "WIREPROXY_SOCKS=$socks" > .env
 echo "==> Egress: ${socks:-host IP (no VPN)}"
 echo "==> Bringing up stack (Scramjet on http://localhost:8080)"
 
-docker compose down
-docker compose up --build
+if [ -n "$profile" ]; then
+	docker compose --profile "$profile" down
+	docker compose --profile "$profile" up --build
+else
+	docker compose down
+	docker compose up --build
+fi
