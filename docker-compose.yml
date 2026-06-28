@@ -1,6 +1,7 @@
 # Only port 8080 (Scramjet HTTP) is published to the host.
 # The wireproxy SOCKS5 listeners (port 25344, internal) stay on the
 # "scramjet-egress" docker network and are addressed by service name.
+# The Tailscale home-egress SOCKS5 listener (port 1055, internal, "home" profile) does too.
 
 # Shared base for wireproxy sidecars: each peer differs only by the
 # WireGuard config it mounts. All three reference the same `image:` tag so
@@ -66,7 +67,7 @@ services:
       TS_ACCEPT_DNS: "true"
       TS_AUTH_ONCE: "true"
       TS_STATE_DIR: "/var/lib/tailscale"
-      TS_EXTRA_ARGS: "--advertise-tags=tag:scramjet --exit-node=${TS_EXIT_NODE:-} --exit-node-allow-lan-access=false"
+      TS_EXTRA_ARGS: "--advertise-tags=tag:scramjet --exit-node=${TS_EXIT_NODE:?TS_EXIT_NODE must be set (the Pi exit node IP/name) for the home profile} --exit-node-allow-lan-access=false"
     volumes:
       - tailscale-home-state:/var/lib/tailscale
     networks:
