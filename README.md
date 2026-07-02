@@ -8,7 +8,7 @@ The demo implementation of <a href="https://github.com/MercuryWorkshop/scramjet"
 
 ```sh
 ./start.sh            # interactive menu
-./start.sh rotate     # non-interactive: jp | us | nl | rotate | none
+./start.sh rotate     # non-interactive: jp | us | nl | rotate | none | home
 ```
 
 That brings up the docker-compose stack and serves Scramjet at <http://localhost:8080>.
@@ -52,6 +52,12 @@ To add or change peers:
 3. Add `wireproxyN:25344` to the `WIREPROXY_SOCKS` value in `.env` (or extend `start.sh`'s menu).
 
 If `WIREPROXY_SOCKS` is empty/unset, rotation is disabled and Scramjet egresses from the host IP. Implementation lives in `src/socksPool.js` and `src/socksTcpSocket.js`.
+
+## Home network egress
+
+`./start.sh home` routes egress through your **home public IP** via a Tailscale exit node (e.g. a Raspberry Pi), instead of a WireGuard peer. It plugs into the same `WIREPROXY_SOCKS` seam: a `tailscale-home` sidecar (compose profile `home`) exposes a userspace SOCKS5 proxy on `:1055` that tunnels through the exit node.
+
+Requires `TS_AUTHKEY` and `TS_EXIT_NODE` (set as **Codespaces secrets**, not in `.env`). One-time Pi + tailnet setup: see [`docs/runbooks/tailscale-home-pi.md`](./docs/runbooks/tailscale-home-pi.md).
 
 ## Repo layout
 
