@@ -11,6 +11,10 @@ x-wireproxy-base: &wireproxy-base
   image: scramjet-wireproxy:local
   build: ./wireproxy
   restart: unless-stopped
+  # Only start under `--profile vpn` (start.sh sets this for jp/us/mx/rotate).
+  # Keeps the WireGuard sidecars from booting for the `home` / `none` choices
+  # that never dial them.
+  profiles: ["vpn"]
   networks:
     - egress
   cap_add:
@@ -25,10 +29,9 @@ services:
       - "8080:8080"
     environment:
       WIREPROXY_SOCKS: ${WIREPROXY_SOCKS:-}
-    depends_on:
-      - wireproxy1
-      - wireproxy2
-      - wireproxy3
+    # No depends_on: scramjet dials the SOCKS endpoint lazily per-connection
+    # (src/socksTcpSocket.js), so the egress sidecars need not exist at boot.
+    # This lets each egress profile start only the containers it uses.
     networks:
       - egress
 
